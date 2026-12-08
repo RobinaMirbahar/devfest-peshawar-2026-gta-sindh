@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DevFest Peshawar 2026: Build &amp; Launch GTA: Sindh in Google AI Studio</title>
+  <style>
+    :root {
+      --blue: #1a73e8; --blue-bg: #e8f0fe;
+      --green: #1e8e3e; --green-bg: #e6f4ea;
+      --yellow-bg: #fef7e0; --yellow: #f9ab00;
+      --bg: #f8f9fa; --surface: #ffffff;
+      --text: #202124; --muted: #5f6368; --border: #dadce0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Roboto', 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 20; height: 64px;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; padding: 0 24px;
+      box-shadow: 0 1px 2px rgba(60,64,67,0.08);
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .topbar-title { font-size: 1.05rem; font-weight: 500; color: var(--text); }
+    .topbar-right { display: flex; align-items: center; gap: 14px; font-size: 0.86rem; color: var(--muted); }
+    .play-pill { background: var(--blue); color: #fff; text-decoration: none; padding: 8px 14px; border-radius: 6px; font-weight: 500; font-size: 0.84rem; }
+    .play-pill:hover { background: #1765cc; }
+
+    .shell { display: flex; flex: 1; max-width: 1360px; width: 100%; margin: 0 auto; }
+    .drawer { width: 300px; flex-shrink: 0; padding: 20px 12px; background: var(--bg); border-right: 1px solid var(--border); }
+    .step-item {
+      display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+      background: transparent; border: none; padding: 10px 12px; margin-bottom: 4px;
+      border-radius: 8px; cursor: pointer; color: var(--muted); font-size: 0.9rem; line-height: 1.3;
+    }
+    .step-item:hover { background: #eef1f5; }
+    .step-item.active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(60,64,67,0.15); }
+    .step-num {
+      width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.78rem; font-weight: 600; background: #dadce0; color: #3c4043;
+    }
+    .step-item.active .step-num { background: var(--blue); color: #fff; }
+    .step-item.done .step-num { background: var(--green); color: #fff; }
+
+    .content-wrap { flex: 1; padding: 28px 36px 96px; max-width: 900px; }
+    .step-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+      padding: 32px 36px; box-shadow: 0 1px 3px rgba(60,64,67,0.08);
+    }
+    .step-card h1 { font-size: 1.75rem; font-weight: 400; margin-bottom: 18px; }
+    .step-card h2 { font-size: 1.12rem; font-weight: 500; margin: 22px 0 10px; }
+    .step-card p { font-size: 0.96rem; line-height: 1.7; color: #3c4043; margin-bottom: 12px; }
+    .step-card ul, .step-card ol { padding-left: 22px; margin-bottom: 14px; }
+    .step-card li { font-size: 0.95rem; line-height: 1.7; color: #3c4043; margin-bottom: 6px; }
+    .meta-strip { display: flex; gap: 18px; flex-wrap: wrap; font-size: 0.84rem; color: var(--muted); padding-bottom: 16px; margin-bottom: 20px; border-bottom: 1px solid var(--border); }
+
+    .callout { border-radius: 6px; padding: 14px 16px; margin: 16px 0; font-size: 0.92rem; line-height: 1.6; }
+    .callout.note { background: var(--blue-bg); border-left: 4px solid var(--blue); color: #174ea6; }
+    .callout.tip { background: var(--green-bg); border-left: 4px solid var(--green); color: #137333; }
+    .callout.warn { background: var(--yellow-bg); border-left: 4px solid var(--yellow); color: #8a5300; }
+
+    .code-wrap { position: relative; margin: 14px 0; }
+    pre {
+      background: #202124; color: #e8eaed; padding: 16px; border-radius: 6px;
+      overflow-x: auto; font-size: 0.85rem; line-height: 1.55; white-space: pre-wrap;
+      font-family: 'Roboto Mono', Consolas, monospace;
+    }
+    .copy-btn {
+      position: absolute; top: 8px; right: 8px; background: #3c4043; color: #e8eaed;
+      border: none; border-radius: 4px; padding: 5px 11px; font-size: 0.76rem; cursor: pointer;
+    }
+    .copy-btn:hover { background: #5f6368; }
+    code { background: #f1f3f4; padding: 2px 5px; border-radius: 4px; font-size: 0.88em; font-family: 'Roboto Mono', Consolas, monospace; }
+    pre code { background: transparent; padding: 0; }
+
+    .cta-btn {
+      display: inline-block; margin-top: 8px; background: var(--blue); color: #fff;
+      text-decoration: none; padding: 10px 18px; border-radius: 6px; font-weight: 500; font-size: 0.92rem;
+    }
+    .cta-btn:hover { background: #1765cc; }
+
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface);
+      border-top: 1px solid var(--border); padding: 12px 36px;
+      display: flex; justify-content: space-between; align-items: center; z-index: 15;
+    }
+    .nav-btn {
+      padding: 10px 22px; border-radius: 6px; font-size: 0.92rem; font-weight: 500;
+      cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--blue);
+    }
+    .nav-btn.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    @media (max-width: 820px) {
+      .shell { flex-direction: column; }
+      .drawer { width: 100%; border-right: none; border-bottom: 1px solid var(--border); display: flex; overflow-x: auto; gap: 6px; padding: 10px; }
+      .step-item { width: auto; white-space: nowrap; }
+      .content-wrap { padding: 16px 14px 88px; }
+      .step-card { padding: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <span style="font-size:1.25rem;color:var(--blue);font-weight:700;">G</span>
+      <span class="topbar-title">DevFest Peshawar 2026: Build &amp; Launch GTA: Sindh in Google AI Studio</span>
+    </div>
+    <div class="topbar-right">
+      <span id="timeRemaining">20 min remaining</span>
+      <a class="play-pill" href="https://ais-dev-jfqib3xrm73zrbxdc2utb3-746197059651.asia-southeast1.run.app/" target="_blank">Play Live Game</a>
+    </div>
+  </header>
+
+  <div class="shell">
+    <nav class="drawer" id="drawer"></nav>
+    <main class="content-wrap">
+      <article class="step-card" id="stepCard"></article>
+    </main>
+  </div>
+
+  <footer class="bottom-nav">
+    <button class="nav-btn" id="prevBtn" onclick="navigate(-1)">Back</button>
+    <span style="font-size:0.84rem;color:var(--muted);" id="stepCounter">Step 1 of 7</span>
+    <button class="nav-btn primary" id="nextBtn" onclick="navigate(1)">Next</button>
+  </footer>
+
+  <script>
+    const LIVE_GAME_URL = 'https://ais-dev-jfqib3xrm73zrbxdc2utb3-746197059651.asia-southeast1.run.app/';
+    const STEPS = [
+      {
+        title: 'Before you begin',
+        minutes: 2,
+        html: `
+          <h1>1. Before you begin</h1>
+          <img src="../assets/cover.svg" alt="DevFest Peshawar 2026 — GTA: Sindh Cover" style="width:100%;border-radius:8px;margin-bottom:18px;border:1px solid var(--border);" />
+          <div class="meta-strip">
+            <span>Author: <strong>Robina Mirbahar</strong> (GDE Cloud &amp; AI)</span>
+            <span>Event: <strong>DevFest Peshawar 2026</strong></span>
+            <span>Track: <strong>Geminimaxxing</strong></span>
+          </div>
+          <p>Welcome! In this hands-on codelab, you will go from <strong>Level 1 (Basic AI Chat)</strong> to <strong>Level 99 (Geminimaxxing)</strong> by building and shipping a <strong>3D multiplayer open-world GTA game ("GTA: Sindh — Vice Bay Online")</strong> directly inside <strong>Google AI Studio</strong> and deploying it live to <strong>Google Cloud Run</strong>.</p>
+          <h2>What you'll build</h2>
+          <ul>
+            <li>A 3D open-world Sindh &amp; Karachi city with iconic Pakistani landmarks, neon billboards, and coastline.</li>
+            <li>Drivable Pakistani vehicles (decorated truck-art van, turbo auto-rickshaw, Ajrak sports coupe, Sindh Police cruiser), combat, and Police AI.</li>
+            <li>Real-time <strong>Firebase</strong> multiplayer sync, security rules, and a live <strong>DevFest Peshawar Leaderboard</strong>.</li>
+            <li>A classic GTA HUD (circular radar, PKR cash, 5-star Wanted Level, lobby, and Web Audio sound effects).</li>
+          </ul>
+          <h2>Prerequisites</h2>
+          <ul>
+            <li>A web browser and a Google account (zero local installation required!).</li>
+            <li>Optional: Free DevFest Google Cloud Credits to publish your own live Cloud Run URL.</li>
+          </ul>
+          <div class="callout tip">
+            <strong>Play Live With Me Right Now!</strong> Join the speaker's live multiplayer server before you build your own:<br/>
+            <a class="cta-btn" href="${LIVE_GAME_URL}" target="_blank">Launch GTA: Sindh — Vice Bay Online</a>
+          </div>`
+      },
+      {
+        title: 'Open Google AI Studio',
+        minutes: 2,
+        html: `
+          <h1>2. Open Google AI Studio Build Mode</h1>
+          <p><strong>Google AI Studio</strong> is your full-stack AI command center. Instead of copying and pasting snippets from a chat window, <strong>Build Mode</strong> scaffolds, previews, provisions Firebase, and deploys your entire app in one place.</p>
+          <ol>
+            <li>Open <a href="https://aistudio.google.com/?utm_campaign=deveco_gdemembers&utm_source=deveco" target="_blank"><strong>aistudio.google.com</strong></a> and sign in with your Google account.</li>
+            <li>Click <strong>Build</strong> in the left navigation bar to start a new app.</li>
+            <li>Make sure the live <strong>Preview</strong> panel is visible on the right.</li>
+          </ol>
+          <div class="callout note">
+            <strong>No local IDE needed:</strong> Everything — 3D graphics, Firebase backend, security rules, and Cloud Run deployment — runs straight from your browser.
+          </div>`
+      },
+      {
+        title: 'Prompt GTA: Sindh',
+        minutes: 4,
+        html: `
+          <h1>3. Paste the GTA: Sindh Prompt</h1>
+          <p>Copy the prompt below and paste it into the <strong>Google AI Studio Build Mode</strong> prompt box, then press <strong>Enter</strong>:</p>
+          <div class="code-wrap"><button class="copy-btn" onclick="copyCode(this)">Copy Prompt</button><pre><code>Build a 3D multiplayer open-world web game called "GTA: Sindh — Vice Bay Online" with a vibrant Sindh and Pakistan touch, designed for live DevFest Peshawar 2026 audience participation:
+
+1. Firebase &amp; Multiplayer Backend:
+   - Provision Firebase (Firestore + Authentication) for real-time multiplayer sessions, player profiles, and persistent scores.
+   - Configure secure Firestore rules and a live global leaderboard tracking PKR cash, missions completed, and wanted stars.
+
+2. 3D Sindh &amp; Karachi Open-World City:
+   - Build a 3D Three.js open-world map inspired by Karachi &amp; Sindh, featuring iconic landmarks (Mazar-e-Quaid, Clifton Beach coastline, Karachi Port, Saddar bazaars, chai dhabas, palm trees, and neon Pakistani billboards).
+
+3. Pakistani Vehicles, Combat &amp; Police AI:
+   - Include drivable Pakistani vehicles (decorated truck-art van, turbo auto-rickshaw, Ajrak sports coupe, and Sindh Police cruiser) with smooth driving physics and nitro boost.
+   - Add action/combat mechanics, AI traffic, and responsive Police AI that chases the player when their 5-star Wanted Level increases.
+
+4. Live Multiplayer Sync &amp; Audio:
+   - Sync player positions, vehicles, and actions in real time so attendees can see and race each other on the same 3D map.
+   - Add Web Audio API sound effects (engine revving, sirens, horns, mission-passed chime, and Pakistani/Sindh FM radio vibes).
+
+5. GTA HUD, Lobby &amp; Polish:
+   - Create a sleek multiplayer lobby where attendees enter their name and pick a vehicle before spawning.
+   - Build a classic GTA-style HUD with a circular radar minimap, PKR cash counter, 5-star Wanted Level display, speedometer, live leaderboard overlay, and "MISSION PASSED!" banners.</code></pre></div>
+          <div class="callout tip">
+            <strong>Pro Tip:</strong> You can also start from an existing AI Studio game template (like <em>Vice Bay Online</em>) and send a short follow-up prompt like <code>Add Sindh and Pakistan touch</code>!
+          </div>`
+      },
+      {
+        title: 'Watch the 6-Step Build',
+        minutes: 4,
+        html: `
+          <h1>4. Watch AI Studio Build Your 3D Multiplayer Game</h1>
+          <p>As Gemini executes your prompt, you will see it automatically plan and complete 6 engineering milestones in real time:</p>
+          <ol>
+            <li><strong>Provision Firebase and multiplayer backend</strong> — Sets up Firestore &amp; Auth for live player sync.</li>
+            <li><strong>Configure security rules and leaderboard</strong> — Locks down Firestore rules and wires persistent scores.</li>
+            <li><strong>Build 3D Sindh &amp; Karachi open-world city</strong> — Generates roads, landmarks, coastline, and neon signage.</li>
+            <li><strong>Build Pakistani vehicles, combat, and police AI</strong> — Adds truck-art vans, rickshaws, driving physics, and sirens.</li>
+            <li><strong>Add live multiplayer sync and audio</strong> — Streams real-time positions and synthesized Web Audio effects.</li>
+            <li><strong>Build GTA HUD, lobby, and polish</strong> — Adds the lobby screen, circular radar, wanted stars, and leaderboard.</li>
+          </ol>
+          <div class="callout note">
+            <strong>Inspect the code anytime:</strong> Click the <code>&lt;&gt;</code> (Code) icon in AI Studio's top bar to inspect every generated React/Three.js and Firebase file.
+          </div>`
+      },
+      {
+        title: 'Remix & Add Local Touch',
+        minutes: 3,
+        html: `
+          <h1>5. Iterate &amp; Add Your Own Pakistani Touch</h1>
+          <p>Once the live preview loads, test driving around the 3D city — then level up your game with follow-up prompts in AI Studio! Try any of these:</p>
+          <div class="code-wrap"><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code>Add a Peshawar Qissa Khwani Bazaar district with Chapli Kabab stalls and a glowing DevFest Peshawar 2026 main stage billboard.</code></pre></div>
+          <div class="code-wrap"><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code>Add a Pakistani truck-art musical horn when pressing H, and neon Ajrak underglow on the sports coupe when Nitro is active.</code></pre></div>
+          <div class="code-wrap"><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code>Add a "Gemini 2.5 Flash Mission Generator" button that generates custom Sindh &amp; Khyber Pakhtunkhwa delivery missions in Structured JSON.</code></pre></div>`
+      },
+      {
+        title: 'Publish to Cloud Run',
+        minutes: 3,
+        html: `
+          <h1>6. 1-Click Publish to Google Cloud Run</h1>
+          <p>Ready to let your friends and the DevFest audience join your 3D world?</p>
+          <ol>
+            <li>Click the <strong>Publish</strong> button in the top-right corner of Google AI Studio.</li>
+            <li>Select your Google Cloud Project (redeem your <strong>DevFest Peshawar Cloud Credits</strong> if you haven't yet!).</li>
+            <li>Click <strong>Deploy to Cloud Run</strong>. In ~60 seconds, you'll receive a live, auto-scaling HTTPS URL (<code>https://...run.app</code>).</li>
+          </ol>
+          <div class="callout warn">
+            <strong>Why Cloud Run?</strong> Zero Kubernetes setup, automatic HTTPS, scales up instantly when 200 DevFest attendees join at once, and scales to <strong>$0 when idle</strong>!
+          </div>`
+      },
+      {
+        title: 'Play Live & Share',
+        minutes: 2,
+        html: `
+          <h1>7. Play Live With the Auditorium &amp; Share!</h1>
+          <p>Congratulations — you just went from <strong>Level 1</strong> to <strong>Level 99 Geminimaxxing</strong>!</p>
+          <h2>Join the Speaker's Live Map Now</h2>
+          <p>Jump into the live multiplayer session with Robina and fellow DevFest Peshawar attendees:</p>
+          <p><a class="cta-btn" href="${LIVE_GAME_URL}" target="_blank">Play GTA: Sindh — Vice Bay Online</a></p>
+          <h2>DevFest Peshawar 2026 Challenge</h2>
+          <ul>
+            <li>Post a screenshot of your custom 3D city + your live Cloud Run <code>.run.app</code> URL on LinkedIn or X.</li>
+            <li>Tag <strong>#DevFestPeshawar #Geminimaxxing</strong> and mention <strong>Robina Mirbahar</strong>!</li>
+          </ul>`
+      }
+    ];
+
+    function getStepFromHash() {
+      const m = location.hash.match(/^#(\d+)$/);
+      const n = m ? Number(m[1]) : 0;
+      return Math.max(0, Math.min(STEPS.length - 1, n));
+    }
+
+    let current = getStepFromHash();
+
+    function render() {
+      location.hash = `#${current}`;
+      const remaining = STEPS.slice(current).reduce((sum, s) => sum + s.minutes, 0);
+      document.getElementById('timeRemaining').textContent = `${remaining} min remaining`;
+      document.getElementById('stepCounter').textContent = `Step ${current + 1} of ${STEPS.length}`;
+      document.getElementById('prevBtn').disabled = current === 0;
+      document.getElementById('nextBtn').textContent = current === STEPS.length - 1 ? 'Done' : 'Next';
+
+      document.getElementById('drawer').innerHTML = STEPS.map((s, i) => `
+        <button class="step-item ${i === current ? 'active' : ''} ${i < current ? 'done' : ''}" onclick="goTo(${i})">
+          <span class="step-num">${i < current ? '✓' : i + 1}</span>
+          <span>${s.title}</span>
+        </button>
+      `).join('');
+
+      document.getElementById('stepCard').innerHTML = STEPS[current].html;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function goTo(i) { current = i; render(); }
+    function navigate(d) {
+      if (current + d >= 0 && current + d < STEPS.length) { current += d; render(); }
+    }
+    function copyCode(btn) {
+      const text = btn.nextElementSibling.innerText;
+      navigator.clipboard.writeText(text);
+      const orig = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = orig; }, 1400);
+    }
+
+    window.addEventListener('hashchange', () => { current = getStepFromHash(); render(); });
+    render();
+  </script>
+</body>
+</html>
