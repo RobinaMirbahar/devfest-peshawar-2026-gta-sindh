@@ -2,7 +2,7 @@
 
 ![DevFest Peshawar 2026 — GTA: Sindh Cover](assets/cover.svg)
 
-> **Play Live Multiplayer Game (Cloud Run):** https://ais-dev-jfqib3xrm73zrbxdc2utb3-746197059651.asia-southeast1.run.app/  
+> **Play Live Multiplayer Game (Cloud Run):** https://ais-pre-jfqib3xrm73zrbxdc2utb3-746197059651.asia-southeast1.run.app/  
 > **Live Interactive Google Codelab (`#0`–`#6`):** https://robinamirbahar.github.io/devfest-peshawar-2026-gta-sindh/codelab/#0  
 > **Author & Architect:** [Robina Mirbahar](https://github.com/RobinaMirbahar) ([Google Developer Expert in Cloud & AI](https://developers.google.com/profile/u/106918534005910641104?utm_campaign=deveco_gdemembers&utm_source=deveco) · Google Cloud Champion Innovator · Women Techmakers Sindh)  
 > **Talk Track:** **Geminimaxxing: How Far Can You Push Google AI & Cloud?** — DevFest Peshawar 2026  
@@ -11,6 +11,8 @@
 ---
 
 ## 1. What is "Geminimaxxing"? (Level 1 → Level 99)
+
+![VICE BAY: SINDH EDITION — Live Multiplayer Lobby](assets/vice_bay_sindh_lobby.jpg)
 
 Most developers stop at **Level 1** — pasting single text prompts into a chat box and manually copying code. **Geminimaxxing (Level 99)** turns **Google AI Studio Build Mode** into a full-stack game studio:
 
@@ -53,7 +55,7 @@ devfest-peshawar-2026-gta-sindh/
 ### Option A: Follow the Interactive Google Codelab (Zero Local Setup — Recommended for Students)
 Open the step-by-step Codelab and copy-paste the exact prompt into **Google AI Studio Build Mode**:
 - **Interactive Codelab:** https://robinamirbahar.github.io/devfest-peshawar-2026-gta-sindh/codelab/#0
-- **Play the Live Auditorium Game:** https://ais-dev-jfqib3xrm73zrbxdc2utb3-746197059651.asia-southeast1.run.app/
+- **Play the Live Auditorium Game:** https://ais-pre-jfqib3xrm73zrbxdc2utb3-746197059651.asia-southeast1.run.app/
 
 ### Option B: Run Locally
 ```bash

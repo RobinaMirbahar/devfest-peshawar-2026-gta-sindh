@@ -15,7 +15,7 @@ Welcome to the **Geminimaxxing — DevFest Peshawar 2026** hands-on codelab!
 
 In this lab, you will go from **Level 1 (Basic AI Chat)** to **Level 99 (Geminimaxxing)** by building a **3D multiplayer open-world GTA game ("GTA: Sindh — Vice Bay Online")** inside **Google AI Studio** and deploying it live to **Google Cloud Run**.
 
-- **Play the Live Multiplayer Game Now:** https://ais-dev-jfqib3xrm73zrbxdc2utb3-746197059651.asia-southeast1.run.app/
+- **Play the Live Multiplayer Game Now:** https://ais-pre-jfqib3xrm73zrbxdc2utb3-746197059651.asia-southeast1.run.app/
 - **Interactive Browser Codelab:** https://robinamirbahar.github.io/devfest-peshawar-2026-gta-sindh/codelab/#0
 
 ## 2. Open Google AI Studio Build Mode
@@ -81,5 +81,5 @@ Duration: 0:03:00
 ## 7. Play Live With the Auditorium & Share!
 Duration: 0:02:00
 
-- Join the live multiplayer map: https://ais-dev-jfqib3xrm73zrbxdc2utb3-746197059651.asia-southeast1.run.app/
+- Join the live multiplayer map: https://ais-pre-jfqib3xrm73zrbxdc2utb3-746197059651.asia-southeast1.run.app/
 - Share your live Cloud Run URL on LinkedIn/X with **#DevFestPeshawar #Geminimaxxing**!
