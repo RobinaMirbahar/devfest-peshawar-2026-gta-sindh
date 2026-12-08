@@ -178,30 +178,27 @@
         title: 'Prompt GTA: Sindh',
         minutes: 4,
         html: `
-          <h1>3. Paste the GTA: Sindh Prompt</h1>
-          <p>Copy the prompt below and paste it into the <strong>Google AI Studio Build Mode</strong> prompt box, then press <strong>Enter</strong>:</p>
-          <div class="code-wrap"><button class="copy-btn" onclick="copyCode(this)">Copy Prompt</button><pre><code>Build a 3D multiplayer open-world web game called "GTA: Sindh — Vice Bay Online" with a vibrant Sindh and Pakistan touch, designed for live DevFest Peshawar 2026 audience participation:
+          <h1>3. Paste the Professional Master Prompt</h1>
+          <p>Copy this single, production-ready prompt and paste it into <strong>Google AI Studio Build Mode</strong>. It includes the 3D Sindh &amp; Karachi city, Pakistani vehicles, Firebase + WebSocket multiplayer rooms, and mobile touch controls in one shot:</p>
+          <div class="code-wrap"><button class="copy-btn" onclick="copyCode(this)">Copy Prompt</button><pre><code>Build "Vice Bay: Sindh Edition" — a playable 3D open-world multiplayer GTA-style web game set across Karachi and the Sindh coast, optimized for both desktop and mobile phones at DevFest Peshawar 2026:
 
-1. Firebase &amp; Multiplayer Backend:
-   - Provision Firebase (Firestore + Authentication) for real-time multiplayer sessions, player profiles, and persistent scores.
-   - Configure secure Firestore rules and a live global leaderboard tracking PKR cash, missions completed, and wanted stars.
+1. 3D Karachi &amp; Sindh Open-World City:
+   - Build a 3D Three.js open-world city featuring Mazar Monument Park, Saddar Empress Clock Tower, Shahrah-e-Faisal, Ajrak street patterns, Ustad Auto Workshop, and Clifton Seaview coastline.
+   - Include a character wearing an Ajrak scarf, AI traffic, and responsive Sindh Police Mobiles that chase the player when their 5-star Wanted Level increases.
 
-2. 3D Sindh &amp; Karachi Open-World City:
-   - Build a 3D Three.js open-world map inspired by Karachi &amp; Sindh, featuring iconic landmarks (Mazar-e-Quaid, Clifton Beach coastline, Karachi Port, Saddar bazaars, chai dhabas, palm trees, and neon Pakistani billboards).
+2. Pakistani Vehicles, Combat &amp; Audio:
+   - Include drivable Pakistani Truck Art Jingle Trucks, Chingchi Auto-Rickshaws, Indus GT supercars, and Sindh Police cruisers with smooth driving physics, hijack/exit (F/E), drift/jump (SPACE), and weapons.
+   - Add Web Audio API sound effects: Desi musical truck horn (G), police sirens, engine sounds, and FM 101 Sindh Beats radio.
 
-3. Pakistani Vehicles, Combat &amp; Police AI:
-   - Include drivable Pakistani vehicles (decorated truck-art van, turbo auto-rickshaw, Ajrak sports coupe, and Sindh Police cruiser) with smooth driving physics and nitro boost.
-   - Add action/combat mechanics, AI traffic, and responsive Police AI that chases the player when their 5-star Wanted Level increases.
+3. Live WebSocket Multiplayer &amp; Firebase Leaderboard:
+   - Build a real-time WebSocket multiplayer server with 3 rooms ("Karachi Central", "Clifton Seaview Drift Club", "Indus Highway Free Roam") supporting 15-25 players per room, live city chat, and rate-limited/validated messages.
+   - Provision Firebase Firestore + Google Sign-In to save non-PII player profiles (callsign, jacket/radar accent color, PKR cash, missions, takedowns) with strict owner-only Firestore security rules and a shared leaderboard.
 
-4. Live Multiplayer Sync &amp; Audio:
-   - Sync player positions, vehicles, and actions in real time so attendees can see and race each other on the same 3D map.
-   - Add Web Audio API sound effects (engine revving, sirens, horns, mission-passed chime, and Pakistani/Sindh FM radio vibes).
-
-5. GTA HUD, Lobby &amp; Polish:
-   - Create a sleek multiplayer lobby where attendees enter their name and pick a vehicle before spawning.
-   - Build a classic GTA-style HUD with a circular radar minimap, PKR cash counter, 5-star Wanted Level display, speedometer, live leaderboard overlay, and "MISSION PASSED!" banners.</code></pre></div>
-          <div class="callout tip">
-            <strong>Pro Tip:</strong> You can also start from an existing AI Studio game template (like <em>Vice Bay Online</em>) and send a short follow-up prompt like <code>Add Sindh and Pakistan touch</code>!
+4. Mobile-Friendly Controls &amp; GTA HUD:
+   - Automatically detect mobile screens and render an ergonomic multi-touch gamepad (D-pad steering, drive/exit, gun, jump, run, fire, Desi truck horn) plus a compact GPS minimap and chat drawer.
+   - Build a GTA-style lobby (Driver Callsign, Server Room selector, Accent Color) and HUD (PKR cash, HP/Armor bars, 5-star Wanted Level, Shahrah-e-Faisal GPS radar).</code></pre></div>
+          <div class="callout warn">
+            <strong>Important Student Step:</strong> When AI Studio asks you to <strong>confirm the Firebase setup prompt</strong>, click <strong>Accept / Confirm</strong> so it automatically provisions Firestore, security rules, and the shared leaderboard!
           </div>`
       },
       {
@@ -236,15 +233,15 @@
         title: 'Publish to Cloud Run',
         minutes: 3,
         html: `
-          <h1>6. 1-Click Publish to Google Cloud Run</h1>
-          <p>Ready to let your friends and the DevFest audience join your 3D world?</p>
+          <h1>6. Share &amp; Publish Publicly to Google Cloud Run</h1>
+          <p>Your <code>ais-dev-...</code> link is private to your Google account (friends will see a <code>403</code> error). To let attendees join on their phones or laptops:</p>
           <ol>
-            <li>Click the <strong>Publish</strong> button in the top-right corner of Google AI Studio.</li>
-            <li>Select your Google Cloud Project (redeem your <strong>DevFest Peshawar Cloud Credits</strong> if you haven't yet!).</li>
-            <li>Click <strong>Deploy to Cloud Run</strong>. In ~60 seconds, you'll receive a live, auto-scaling HTTPS URL (<code>https://...run.app</code>).</li>
+            <li>Click <strong>Share</strong> or <strong>Publish</strong> in the top-right bar of Google AI Studio.</li>
+            <li>Set access to <strong>Anyone with the link</strong> (or deploy to <strong>Google Cloud Run</strong> with public/unauthenticated access enabled).</li>
+            <li>Copy the new public <code>ais-pre-...run.app</code> URL and turn it into a QR code!</li>
           </ol>
           <div class="callout warn">
-            <strong>Why Cloud Run?</strong> Zero Kubernetes setup, automatic HTTPS, scales up instantly when 200 DevFest attendees join at once, and scales to <strong>$0 when idle</strong>!
+            <strong>DevFest Scale Tip:</strong> Each room smoothly handles <strong>15–25 players</strong> on mobile (<strong>80–150 concurrent players</strong> across the 3 built-in rooms: <em>Karachi Central</em>, <em>Clifton Seaview Drift Club</em>, and <em>Indus Highway Free Roam</em>).
           </div>`
       },
       {
