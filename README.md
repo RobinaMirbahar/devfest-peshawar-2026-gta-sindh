@@ -1,6 +1,6 @@
 # DevFest Peshawar 2026 — GTA: Sindh (Vice Bay Online)
 
-![DevFest Peshawar 2026 — GTA: Sindh Cover](assets/cover.svg)
+![DevFest Peshawar 2026 — GTA: Sindh Cover](assets/cover.jpg)
 
 > **Play Live Multiplayer Game (Cloud Run):** https://ais-pre-jfqib3xrm73zrbxdc2utb3-746197059651.asia-southeast1.run.app/  
 > **Live Interactive Google Codelab (`#0`–`#6`):** https://robinamirbahar.github.io/devfest-peshawar-2026-gta-sindh/codelab/#0  
