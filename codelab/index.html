@@ -180,23 +180,26 @@
         html: `
           <h1>3. Paste the Professional Master Prompt</h1>
           <p>Copy this single, production-ready prompt and paste it into <strong>Google AI Studio Build Mode</strong>. It includes the 3D Sindh &amp; Karachi city, Pakistani vehicles, Firebase + WebSocket multiplayer rooms, and mobile touch controls in one shot:</p>
-          <div class="code-wrap"><button class="copy-btn" onclick="copyCode(this)">Copy Prompt</button><pre><code>Build "Vice Bay: Sindh Edition" — a playable 3D open-world multiplayer GTA-style web game set across Karachi and the Sindh coast, optimized for both desktop and mobile phones at DevFest Peshawar 2026:
+          <div class="code-wrap"><button class="copy-btn" onclick="copyCode(this)">Copy Prompt</button><pre><code>Build "Vice Bay: Sindh Edition" — a next-gen 3D open-world multiplayer GTA-style web game set in real Karachi, Sindh, Pakistan, optimized for desktop and mobile phones at DevFest Peshawar 2026:
 
-1. 3D Karachi &amp; Sindh Open-World City:
-   - Build a 3D Three.js open-world city featuring Mazar Monument Park, Saddar Empress Clock Tower, Shahrah-e-Faisal, Ajrak street patterns, Ustad Auto Workshop, and Clifton Seaview coastline.
-   - Include a character wearing an Ajrak scarf, AI traffic, and responsive Sindh Police Mobiles that chase the player when their 5-star Wanted Level increases.
+1. Real Karachi Geography (Google Maps / Google Earth Data):
+   - Use real Karachi coordinates, road layouts, and Photorealistic 3D Tiles / map data (Google Maps / Google Earth) so players can explore accurate Karachi districts or select specific zones (Saddar &amp; Empress Market, Mazar-e-Quaid, Shahrah-e-Faisal, Clifton Seaview, DHA, Karachi Port, or full Karachi city).
 
-2. Pakistani Vehicles, Combat &amp; Audio:
-   - Include drivable Pakistani Truck Art Jingle Trucks, Chingchi Auto-Rickshaws, Indus GT supercars, and Sindh Police cruisers with smooth driving physics, hijack/exit (F/E), drift/jump (SPACE), and weapons.
-   - Add Web Audio API sound effects: Desi musical truck horn (G), police sirens, engine sounds, and FM 101 Sindh Beats radio.
+2. Smooth Next-Gen 3D Visuals &amp; Authentic Karachi NPCs:
+   - Render smooth, high-craft 3D characters, buildings, and vehicles with PBR materials, rounded/beveled geometry, dynamic sunset lighting, shadows, and fluid animations (no blocky voxels).
+   - Populate sidewalks and plazas with realistic local NPCs: Sindhi people wearing traditional Ajrak &amp; Sindhi Topi, locals in Shalwar Kameez, chai dhaba patrons, and street vendors.
 
-3. Live WebSocket Multiplayer &amp; Firebase Leaderboard:
+3. Authentic Karachi Vehicles &amp; Public Transport:
+   - Research and model iconic Karachi vehicles: decorated W-11 minibuses, Red Peoples Bus Service / Green Line BRT buses, Pakistani Truck-Art Bedford Jingle Trucks, Chingchi (Qingqi) rickshaws, Suzuki Mehran &amp; Alto, Honda CD-70 / CG-125 motorcycles, Indus GT supercars, and Sindh Police Vigo mobiles.
+   - Include smooth driving physics, hijack/exit (F/E), drift/jump (SPACE), and authentic Karachi audio (W-11 pressure horns, Desi musical truck horn on G, CD-70 exhaust, rickshaw hum, street ambiance, and FM 101 Sindh Beats radio).
+
+4. Logical Karachi Missions &amp; Street Chases:
+   - Design logical, story-driven Karachi missions: high-speed vigilante/police chases to stop street mobile &amp; bike snatchers on motorcycles and return stolen items, Shahrah-e-Faisal rush-hour courier runs, and neighborhood rescue missions, plus responsive Sindh Police AI with a 5-star Wanted Level.
+
+5. Live WebSocket Multiplayer, Firebase Leaderboard &amp; Mobile Controls:
    - Build a real-time WebSocket multiplayer server with 3 rooms ("Karachi Central", "Clifton Seaview Drift Club", "Indus Highway Free Roam") supporting 15-25 players per room, live city chat, and rate-limited/validated messages.
-   - Provision Firebase Firestore + Google Sign-In to save non-PII player profiles (callsign, jacket/radar accent color, PKR cash, missions, takedowns) with strict owner-only Firestore security rules and a shared leaderboard.
-
-4. Mobile-Friendly Controls &amp; GTA HUD:
-   - Automatically detect mobile screens and render an ergonomic multi-touch gamepad (D-pad steering, drive/exit, gun, jump, run, fire, Desi truck horn) plus a compact GPS minimap and chat drawer.
-   - Build a GTA-style lobby (Driver Callsign, Server Room selector, Accent Color) and HUD (PKR cash, HP/Armor bars, 5-star Wanted Level, Shahrah-e-Faisal GPS radar).</code></pre></div>
+   - Provision Firebase Firestore + Google Sign-In for non-PII player profiles (callsign, accent color, PKR cash, missions, takedowns) with strict owner-only security rules and a shared leaderboard.
+   - Auto-enable an ergonomic mobile multi-touch gamepad (steering, drive/exit, gun, jump, run, fire, Desi horn) + GTA HUD (Shahrah-e-Faisal GPS minimap, PKR cash, HP/Armor, 5-star Wanted Level).</code></pre></div>
           <div class="callout warn">
             <strong>Important Student Step:</strong> When AI Studio asks you to <strong>confirm the Firebase setup prompt</strong>, click <strong>Accept / Confirm</strong> so it automatically provisions Firestore, security rules, and the shared leaderboard!
           </div>`
