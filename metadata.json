@@ -1,0 +1,6 @@
+{
+  "name": "Vice Bay Online",
+  "description": "3D open-world multiplayer city action and driving game with live WebSocket lobbies, police pursuits, street missions, and global leaderboards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

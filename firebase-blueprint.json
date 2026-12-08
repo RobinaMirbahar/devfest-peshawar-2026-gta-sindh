@@ -1,0 +1,82 @@
+{
+  "entities": {
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public non-PII multiplayer career profile and leaderboard entry for Vice Bay Online.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "callsign": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9 _\\-]+$",
+          "description": "Public in-game driver callsign."
+        },
+        "accentColor": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Hex color tint for player jacket and map marker."
+        },
+        "cash": {
+          "type": "number",
+          "description": "Accumulated in-game cash balance."
+        },
+        "missionsCompleted": {
+          "type": "number",
+          "description": "Total completed street missions."
+        },
+        "takedowns": {
+          "type": "number",
+          "description": "Total rival and pursuit takedowns."
+        },
+        "highestWanted": {
+          "type": "number",
+          "description": "Peak wanted star rating achieved (0-5)."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Whether profile appears on the shared Vice Bay leaderboard."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of most recent career save."
+        }
+      },
+      "required": [
+        "uid",
+        "callsign",
+        "accentColor",
+        "cash",
+        "missionsCompleted",
+        "takedowns",
+        "highestWanted",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/publicProfiles/{uid}": {
+      "schema": {
+        "$ref": "#/entities/PublicProfile"
+      },
+      "description": "Public non-PII multiplayer career stats and shared leaderboard records, writable only by the authenticated owner."
+    }
+  }
+}

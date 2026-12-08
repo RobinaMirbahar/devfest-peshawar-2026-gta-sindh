@@ -1,0 +1,137 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Standalone Validation Blueprint (used on both create and update)
+    function isValidPublicProfile(data) {
+      return data.keys().hasAll([
+          'uid',
+          'callsign',
+          'accentColor',
+          'cash',
+          'missionsCompleted',
+          'takedowns',
+          'highestWanted',
+          'isPublic',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'callsign',
+          'accentColor',
+          'cash',
+          'missionsCompleted',
+          'takedowns',
+          'highestWanted',
+          'isPublic',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.callsign is string
+        && data.callsign.size() >= 2
+        && data.callsign.size() <= 24
+        && data.callsign.matches('^[a-zA-Z0-9 _\\-]+$')
+        && data.accentColor is string
+        && data.accentColor.size() == 7
+        && data.accentColor.matches('^#[0-9a-fA-F]{6}$')
+        && data.cash is number
+        && data.cash >= 0
+        && data.cash <= 999999999
+        && data.missionsCompleted is number
+        && data.missionsCompleted >= 0
+        && data.missionsCompleted <= 100000
+        && data.takedowns is number
+        && data.takedowns >= 0
+        && data.takedowns <= 100000
+        && data.highestWanted is number
+        && data.highestWanted >= 0
+        && data.highestWanted <= 5
+        && data.isPublic is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /publicProfiles/{uid} {
+      allow get: if isSignedIn()
+        && isValidId(uid)
+        && (request.auth.uid == uid || existing().isPublic == true);
+
+      allow list: if isSignedIn() && existing().isPublic == true;
+
+      allow create: if isVerified()
+        && isValidId(uid)
+        && uid == request.auth.uid
+        && isValidPublicProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(uid)
+        && uid == request.auth.uid
+        && isValidPublicProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'cash',
+            'missionsCompleted',
+            'takedowns',
+            'highestWanted',
+            'updatedAt'
+          ])
+          ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'callsign',
+            'accentColor',
+            'isPublic',
+            'updatedAt'
+          ])
+          ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'callsign',
+            'accentColor',
+            'cash',
+            'missionsCompleted',
+            'takedowns',
+            'highestWanted',
+            'isPublic',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerified()
+        && isValidId(uid)
+        && uid == request.auth.uid;
+    }
+  }
+}
