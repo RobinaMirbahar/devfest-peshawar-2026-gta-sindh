@@ -16,6 +16,8 @@
 
 ![VICE BAY: SINDH EDITION — 3D Karachi Gameplay with Jingle Truck & Mobile Controls](assets/vice_bay_sindh_gameplay.jpg)
 
+![Sindh & Pakistan Live Firebase Leaderboard](assets/vice_bay_leaderboard.jpg)
+
 Most developers stop at **Level 1** — pasting single text prompts into a chat box and manually copying code. **Geminimaxxing (Level 99)** turns **Google AI Studio Build Mode** into a full-stack game studio:
 
 1. **Build a 3D Sindh & Karachi Open-World City** directly from a plain-English prompt in Google AI Studio.
