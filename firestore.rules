@@ -91,6 +91,8 @@ service cloud.firestore {
         && isValidId(uid)
         && uid == request.auth.uid
         && isValidPublicProfile(incoming())
+        && incoming().cash <= 50000
+        && incoming().missionsCompleted <= 1
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
@@ -101,6 +103,9 @@ service cloud.firestore {
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
+        && (incoming().cash - existing().cash) <= 50000
+        && incoming().missionsCompleted >= existing().missionsCompleted
+        && (incoming().missionsCompleted - existing().missionsCompleted) <= 1
         && (
           incoming().diff(existing()).affectedKeys().hasOnly([
             'cash',

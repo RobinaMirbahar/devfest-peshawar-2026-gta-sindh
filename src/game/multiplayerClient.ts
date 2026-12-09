@@ -15,15 +15,17 @@ export interface MultiplayerCallbacks {
     weapon: WeaponId;
   }) => void;
   onDamagedByPlayer: (attackerName: string, amount: number) => void;
-  onRemoteHorn: (vehicleKind: VehicleKind | null) => void;
+  onRemoteHorn: (vehicleKind: VehicleKind | null, x?: number, z?: number) => void;
 }
 
 export class MultiplayerClient {
   private ws: WebSocket | null = null;
   private reconnectTimer: number | null = null;
   private disposed = false;
+  private enabled = false;
 
   private selfId: string | null = null;
+  private accountUid: string | null = null;
   private roomId = 'karachi-central';
   private callsign = 'SindhDriver';
   private accentColor = '#10b981';
@@ -36,7 +38,16 @@ export class MultiplayerClient {
     this.callbacks = callbacks;
   }
 
-  public connect(roomId: string, callsign: string, accentColor: string, cash: number): void {
+  public connect(
+    accountUid: string,
+    roomId: string,
+    callsign: string,
+    accentColor: string,
+    cash: number,
+  ): void {
+    if (!accountUid) return;
+    this.enabled = true;
+    this.accountUid = accountUid;
     this.roomId = roomId;
     this.callsign = callsign;
     this.accentColor = accentColor;
@@ -50,9 +61,30 @@ export class MultiplayerClient {
     this.openSocket();
   }
 
+  public disconnect(): void {
+    this.enabled = false;
+    this.accountUid = null;
+    if (this.reconnectTimer !== null) {
+      window.clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.ws) {
+      try {
+        this.ws.close();
+      } catch {
+        // ignore
+      }
+      this.ws = null;
+    }
+    this.playersMap.clear();
+    this.callbacks.onPlayersSync([]);
+    this.callbacks.onConnectionChange(false, null, this.roomId);
+  }
+
   public updateProfile(callsign: string, accentColor: string): void {
     this.callsign = callsign;
     this.accentColor = accentColor;
+    if (!this.enabled) return;
     this.send({ type: 'player:profile', callsign, accentColor });
   }
 
@@ -60,6 +92,7 @@ export class MultiplayerClient {
     this.roomId = roomId;
     this.playersMap.clear();
     this.callbacks.onPlayersSync([]);
+    if (!this.enabled || !this.accountUid) return;
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       this.sendJoin();
     } else {
@@ -83,25 +116,29 @@ export class MultiplayerClient {
     weapon: WeaponId;
   }): void {
     this.cash = payload.cash;
+    if (!this.enabled) return;
     this.send({ type: 'player:state', ...payload });
   }
 
   public sendShot(x: number, y: number, z: number, dx: number, dz: number, weapon: WeaponId): void {
+    if (!this.enabled) return;
     this.send({ type: 'player:shot', x, y, z, dx, dz, weapon });
   }
 
-  public sendHorn(): void {
-    this.send({ type: 'player:horn' });
+  public sendHorn(vehicleKind: VehicleKind | null = null): void {
+    if (!this.enabled) return;
+    this.send({ type: 'player:horn', vehicleKind });
   }
 
   public sendChat(text: string): void {
+    if (!this.enabled) return;
     const trimmed = text.trim();
     if (!trimmed) return;
     this.send({ type: 'chat:send', text: trimmed.slice(0, 140) });
   }
 
   private openSocket(): void {
-    if (this.disposed) return;
+    if (this.disposed || !this.enabled || !this.accountUid) return;
     if (this.ws) {
       try {
         this.ws.close();
@@ -204,13 +241,19 @@ export class MultiplayerClient {
       }
 
       if (msg.type === 'player:horn') {
-        this.callbacks.onRemoteHorn((msg.vehicleKind as VehicleKind) || null);
+        this.callbacks.onRemoteHorn(
+          (msg.vehicleKind as VehicleKind) || null,
+          typeof msg.x === 'number' ? msg.x : undefined,
+          typeof msg.z === 'number' ? msg.z : undefined,
+        );
       }
     };
 
-    ws.onclose = () => {
+    ws.onclose = (ev) => {
       this.callbacks.onConnectionChange(false, this.selfId, this.roomId);
-      if (!this.disposed && this.reconnectTimer === null) {
+      // Do not auto-reconnect if evicted by newer login on same account or signed out
+      if (ev.code === 4001 || !this.enabled || this.disposed) return;
+      if (this.reconnectTimer === null) {
         this.reconnectTimer = window.setTimeout(() => {
           this.reconnectTimer = null;
           this.openSocket();
@@ -219,13 +262,15 @@ export class MultiplayerClient {
     };
 
     ws.onerror = () => {
-      // handled by onclose auto-reconnect
+      // handled by onclose
     };
   }
 
   private sendJoin(): void {
+    if (!this.accountUid) return;
     this.send({
       type: 'player:join',
+      accountUid: this.accountUid,
       roomId: this.roomId,
       callsign: this.callsign,
       accentColor: this.accentColor,
@@ -241,17 +286,6 @@ export class MultiplayerClient {
 
   public dispose(): void {
     this.disposed = true;
-    if (this.reconnectTimer !== null) {
-      window.clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-    }
-    if (this.ws) {
-      try {
-        this.ws.close();
-      } catch {
-        // ignore
-      }
-      this.ws = null;
-    }
+    this.disconnect();
   }
 }

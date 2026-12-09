@@ -86,8 +86,8 @@ export async function saveMyProfile(profile: Omit<PlayerProfileRecord, 'uid'>): 
         uid,
         callsign: cleanCallsign,
         accentColor: cleanColor,
-        cash: cleanCash,
-        missionsCompleted: cleanMissions,
+        cash: Math.min(cleanCash, 50000),
+        missionsCompleted: Math.min(cleanMissions, 1),
         takedowns: cleanTakedowns,
         highestWanted: cleanWanted,
         isPublic: Boolean(profile.isPublic),
@@ -95,11 +95,17 @@ export async function saveMyProfile(profile: Omit<PlayerProfileRecord, 'uid'>): 
         updatedAt: serverTimestamp(),
       });
     } else {
+      const prev = existing.data();
+      const prevCash = clampStat(Number(prev.cash ?? 0), 999999999);
+      const prevMissions = clampStat(Number(prev.missionsCompleted ?? 0), 100000);
+      const cappedCash = Math.min(cleanCash, prevCash + 50000);
+      const cappedMissions = Math.max(prevMissions, Math.min(cleanMissions, prevMissions + 1));
+
       await updateDoc(ref, {
         callsign: cleanCallsign,
         accentColor: cleanColor,
-        cash: cleanCash,
-        missionsCompleted: cleanMissions,
+        cash: cappedCash,
+        missionsCompleted: cappedMissions,
         takedowns: cleanTakedowns,
         highestWanted: cleanWanted,
         isPublic: Boolean(profile.isPublic),
