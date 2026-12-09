@@ -1,53 +1,47 @@
 import type { RadioStation, VehicleKind, WeaponId } from '../types/game';
+import {
+  MISSION_VOICE_PROMPTS,
+  PED_CANONICAL_TTS,
+  POLICE_VOICE_PROMPTS,
+  RADIO_VOICE_PROMPTS,
+  type TtsVoiceName,
+  type UrduVoicePrompt,
+  type VoiceGender,
+} from './urduVoicePrompts';
 
-type TtsVoiceName = 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Zephyr';
-
-const CANONICAL_CLIPS: Record<
-  'gunfire' | 'vehicle' | 'horn',
-  { text: string; voice: TtsVoiceName; style: string }
-> = {
-  gunfire: {
-    text: 'Arey firing ho rahi hai! Bhaago!',
-    voice: 'Puck',
-    style: 'Panicked, urgent South Asian street bystander shouting loudly',
-  },
-  vehicle: {
-    text: 'Oye bhai! Aaram se gaari chalao!',
-    voice: 'Fenrir',
-    style: 'Loud, startled Karachi pedestrian yelling at a speeding driver',
-  },
-  horn: {
-    text: 'Haan bhai, side de raha hoon!',
-    voice: 'Charon',
-    style: 'Expressive Pakistani male street voice reacting to a loud truck horn in Urdu',
-  },
-};
+const FEMALE_VOICE_RE =
+  /female|uzma|swara|neerja|heera|veena|lekha|samantha|victoria|zira|aria|jenny|karen|moira|tessa|fiona|susan|hazel|siri|kalpana|priya/i;
+const MALE_VOICE_RE =
+  /male|asad|salman|madhur|prabhat|rishi|hemant|ravi|daniel|alex|david|mark|george|james|ryan|aaron|fred/i;
 
 export class SindhAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
+  private sfxGain: GainNode | null = null;
   private voiceGain: GainNode | null = null;
   private activeVoiceSource: AudioBufferSourceNode | null = null;
+
   private muted = false;
   private station: RadioStation = 'sindh_beats';
   private musicActive = false;
 
+  // Continuous vehicle engine & dual-tone Sindh Police siren nodes
   private engineOsc: OscillatorNode | null = null;
   private engineGain: GainNode | null = null;
-  private sirenOsc: OscillatorNode | null = null;
+  private sirenOscA: OscillatorNode | null = null;
+  private sirenOscB: OscillatorNode | null = null;
   private sirenGain: GainNode | null = null;
 
   private radioTimer: number | null = null;
   private radioStep = 0;
   private gestureUnlocked = false;
   private lastVoiceMs = 0;
+  private lastPoliceVoiceMs = 0;
   private ttsQuotaExhausted = false;
 
   private readonly voiceBufferCache = new Map<string, AudioBuffer>();
   private readonly voiceFetchInFlight = new Map<string, Promise<AudioBuffer | null>>();
-  private readonly categoryCache = new Map<'gunfire' | 'vehicle' | 'horn', AudioBuffer[]>();
-
   private cachedVoices: SpeechSynthesisVoice[] = [];
   private readonly activeUtterances = new Set<SpeechSynthesisUtterance>();
   private pendingSpeechTimer: number | null = null;
@@ -64,6 +58,15 @@ export class SindhAudioEngine {
     if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
       if (!this.muted && this.ctx && this.ctx.state === 'suspended') {
         void this.ctx.resume();
+      }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          if (window.speechSynthesis.paused) {
+            window.speechSynthesis.resume();
+          }
+        } catch {
+          // ignore
+        }
       }
     }
   };
@@ -87,51 +90,7 @@ export class SindhAudioEngine {
     }
   }
 
-  private refreshVoices(): void {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    try {
-      const list = window.speechSynthesis.getVoices();
-      if (list && list.length > 0) {
-        this.cachedVoices = list;
-      }
-    } catch {
-      // ignore
-    }
-  }
-
-  private pickWebSpeechVoice(): SpeechSynthesisVoice | null {
-    if (this.cachedVoices.length === 0) this.refreshVoices();
-    if (this.cachedVoices.length === 0) return null;
-
-    const isFemaleName = (name: string) =>
-      /female|samantha|victoria|veena|heera|zira|aria|jenny|karen|moira|tessa|fiona|susan|hazel|siri/i.test(
-        name,
-      );
-    const isMaleName = (name: string) =>
-      /male|rishi|prabhat|madhur|asad|salman|daniel|alex|david|mark|george|james|ryan|aaron|fred/i.test(
-        name,
-      );
-
-    // 1) Prefer South Asian / Urdu / Indian male voice if installed
-    const regionalMale = this.cachedVoices.find(
-      (v) => /ur|hi|en-pk|en-in/i.test(v.lang || '') && !isFemaleName(v.name),
-    );
-    if (regionalMale) return regionalMale;
-
-    // 2) Prefer explicit English male voice
-    const enMale = this.cachedVoices.find(
-      (v) => (v.lang || '').toLowerCase().startsWith('en') && isMaleName(v.name),
-    );
-    if (enMale) return enMale;
-
-    // 3) Any non-female English voice
-    const enNonFemale = this.cachedVoices.find(
-      (v) => (v.lang || '').toLowerCase().startsWith('en') && !isFemaleName(v.name),
-    );
-    if (enNonFemale) return enNonFemale;
-
-    return this.cachedVoices.find((v) => !isFemaleName(v.name)) || this.cachedVoices[0] || null;
-  }
+  // ---- AudioContext & Bus Initialization ----
 
   private ensureContext(): AudioContext | null {
     if (this.muted) return null;
@@ -155,8 +114,12 @@ export class SindhAudioEngine {
       compressor.connect(this.ctx.destination);
 
       this.musicGain = this.ctx.createGain();
-      this.musicGain.gain.value = 0.62;
+      this.musicGain.gain.value = 0.6;
       this.musicGain.connect(this.masterGain);
+
+      this.sfxGain = this.ctx.createGain();
+      this.sfxGain.gain.value = 0.96;
+      this.sfxGain.connect(this.masterGain);
 
       this.voiceGain = this.ctx.createGain();
       this.voiceGain.gain.value = 1.65;
@@ -175,8 +138,8 @@ export class SindhAudioEngine {
     return this.ctx;
   }
 
-  private getOutputNode(ctx: AudioContext): AudioNode {
-    return this.masterGain ?? ctx.destination;
+  private getSfxNode(ctx: AudioContext): AudioNode {
+    return this.sfxGain ?? this.masterGain ?? ctx.destination;
   }
 
   private getMusicNode(ctx: AudioContext): AudioNode {
@@ -219,13 +182,23 @@ export class SindhAudioEngine {
           }
         });
       }
-      // iOS Safari & iframe silent buffer unlock inside user gesture
       try {
         const silentBuf = ctx.createBuffer(1, 1, 22050);
         const src = ctx.createBufferSource();
         src.buffer = silentBuf;
         src.connect(ctx.destination);
         src.start(0);
+      } catch {
+        // ignore
+      }
+    }
+
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      this.refreshVoices();
+      try {
+        if (window.speechSynthesis.paused) {
+          window.speechSynthesis.resume();
+        }
       } catch {
         // ignore
       }
@@ -238,6 +211,8 @@ export class SindhAudioEngine {
       window.removeEventListener('click', this.onFirstGesture, { capture: true });
     }
   }
+
+  // ---- Radio & Mute Controls ----
 
   public startMusic(): void {
     this.musicActive = true;
@@ -277,12 +252,91 @@ export class SindhAudioEngine {
     if (!this.muted && station !== 'off') {
       this.unlock();
       this.startRadioLoop();
-      if (station === 'sindh_beats') {
-        this.speakAnnouncement('Assalam-o-Alaikum Karachi! FM 101 Sindh Beats live hai!', 'radio');
-      } else if (station === 'karachi_nights') {
-        this.speakAnnouncement('Karachi Night FM, Shahrah-e-Faisal se live!', 'radio');
-      }
+      this.playRadioIntro(station);
     }
+  }
+
+  public playRadioIntro(station: RadioStation): void {
+    if (station === 'off') return;
+    const prompt = RADIO_VOICE_PROMPTS[station];
+    this.speakUrduPrompt(prompt, { priority: 'normal', radioFx: false });
+  }
+
+  // ---- Urdu Speech Synthesis Manager (Gemini TTS + Native Urdu/Hindi/South-Asian SpeechSynthesis + Formant Cue) ----
+
+  private refreshVoices(): void {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      const list = window.speechSynthesis.getVoices();
+      if (list && list.length > 0) {
+        this.cachedVoices = list;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  /**
+   * Selects the best available authentic Urdu / South Asian voice for the requested gender,
+   * prioritizing ur-PK -> ur -> hi-IN (identical Urdu phonology) -> en-PK / en-IN -> gender-matched local voice.
+   */
+  private selectUrduSpeechVoice(gender: VoiceGender): {
+    voice: SpeechSynthesisVoice | null;
+    supportsUrduScript: boolean;
+  } {
+    if (this.cachedVoices.length === 0) this.refreshVoices();
+    if (this.cachedVoices.length === 0) {
+      return { voice: null, supportsUrduScript: false };
+    }
+
+    const matchesGender = (name: string) =>
+      gender === 'female' ? FEMALE_VOICE_RE.test(name) : MALE_VOICE_RE.test(name);
+    const matchesOpposite = (name: string) =>
+      gender === 'female' ? MALE_VOICE_RE.test(name) : FEMALE_VOICE_RE.test(name);
+
+    const pickFromLang = (langRegex: RegExp): SpeechSynthesisVoice | null => {
+      const group = this.cachedVoices.filter((v) => langRegex.test(v.lang || ''));
+      if (group.length === 0) return null;
+      return (
+        group.find((v) => matchesGender(v.name)) ||
+        group.find((v) => !matchesOpposite(v.name)) ||
+        group[0]
+      );
+    };
+
+    // 1) Native Urdu voice (ur-PK / ur-IN / ur) — reads authentic Urdu script directly!
+    const urduVoice = pickFromLang(/^ur(-|$)/i);
+    if (urduVoice) {
+      return { voice: urduVoice, supportsUrduScript: true };
+    }
+
+    // 2) South Asian Hindi voice (hi-IN) — natural Urdu/Hindustani accent with Roman Urdu
+    const hindiVoice = pickFromLang(/^hi(-|$)/i);
+    if (hindiVoice) {
+      return { voice: hindiVoice, supportsUrduScript: false };
+    }
+
+    // 3) Pakistani / Indian English voice (en-PK / en-IN) — natural South Asian pronunciation for Roman Urdu
+    const southAsianEn = pickFromLang(/^en-(pk|in)/i);
+    if (southAsianEn) {
+      return { voice: southAsianEn, supportsUrduScript: false };
+    }
+
+    // 4) Gender-matched fallback voice (never blindly grab default robotic system voice)
+    const genderMatched =
+      this.cachedVoices.find((v) => matchesGender(v.name)) ||
+      this.cachedVoices.find((v) => !matchesOpposite(v.name)) ||
+      this.cachedVoices[0];
+
+    return { voice: genderMatched || null, supportsUrduScript: false };
+  }
+
+  private duckMusic(durationSec: number): void {
+    if (!this.ctx || !this.musicGain || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    this.musicGain.gain.cancelScheduledValues(now);
+    this.musicGain.gain.setTargetAtTime(0.2, now, 0.03);
+    this.musicGain.gain.setTargetAtTime(0.6, now + Math.max(0.45, durationSec), 0.2);
   }
 
   private stopActiveVoice(): void {
@@ -313,17 +367,16 @@ export class SindhAudioEngine {
   }
 
   private async fetchTtsBuffer(
+    cacheKey: string,
     text: string,
     voice: TtsVoiceName,
     style: string,
   ): Promise<AudioBuffer | null> {
-    const key = `${voice}|${text}`;
-    const existing = this.voiceBufferCache.get(key);
+    const existing = this.voiceBufferCache.get(cacheKey);
     if (existing) return existing;
-
     if (this.ttsQuotaExhausted) return null;
 
-    const inflight = this.voiceFetchInFlight.get(key);
+    const inflight = this.voiceFetchInFlight.get(cacheKey);
     if (inflight) return inflight;
 
     const promise = (async (): Promise<AudioBuffer | null> => {
@@ -342,28 +395,48 @@ export class SindhAudioEngine {
         const ctx = this.ensureContext();
         if (!ctx) return null;
         const decoded = await ctx.decodeAudioData(arrayBuf.slice(0));
-        this.voiceBufferCache.set(key, decoded);
+        this.voiceBufferCache.set(cacheKey, decoded);
         return decoded;
       } catch {
         return null;
       } finally {
-        this.voiceFetchInFlight.delete(key);
+        this.voiceFetchInFlight.delete(cacheKey);
       }
     })();
 
-    this.voiceFetchInFlight.set(key, promise);
+    this.voiceFetchInFlight.set(cacheKey, promise);
     return promise;
   }
 
-  private playVoiceBuffer(buffer: AudioBuffer, playbackRate = 1.0): void {
+  private playVoiceBuffer(
+    buffer: AudioBuffer,
+    opts: { playbackRate?: number; radioFilter?: boolean },
+  ): void {
     if (this.muted) return;
     this.withRunningContext((ctx, now) => {
       this.stopActiveVoice();
 
       const src = ctx.createBufferSource();
       src.buffer = buffer;
-      src.playbackRate.value = Math.max(0.88, Math.min(1.16, playbackRate));
-      src.connect(this.getVoiceNode(ctx));
+      const rate = Math.max(0.88, Math.min(1.14, opts.playbackRate ?? 1.0));
+      src.playbackRate.value = rate;
+
+      const out = this.getVoiceNode(ctx);
+      if (opts.radioFilter) {
+        // Authentic VHF police radio / megaphone bandpass clarity filter
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 1650;
+        bp.Q.value = 0.85;
+        const boost = ctx.createGain();
+        boost.gain.value = 1.25;
+        src.connect(bp);
+        bp.connect(boost);
+        boost.connect(out);
+      } else {
+        src.connect(out);
+      }
+
       src.onended = () => {
         if (this.activeVoiceSource === src) {
           this.activeVoiceSource = null;
@@ -371,66 +444,135 @@ export class SindhAudioEngine {
       };
       this.activeVoiceSource = src;
 
-      // Duck music cleanly while real human voice speaks so every word is crystal clear
-      if (this.musicGain) {
-        const dur = buffer.duration / src.playbackRate.value;
-        this.musicGain.gain.cancelScheduledValues(now);
-        this.musicGain.gain.setTargetAtTime(0.22, now, 0.03);
-        this.musicGain.gain.setTargetAtTime(0.62, now + Math.max(0.4, dur), 0.18);
-      }
-
+      this.duckMusic(buffer.duration / rate);
       src.start(now);
     });
   }
 
-  private fallbackWebSpeech(
-    text: string,
-    opts: { rate: number; pitch: number },
+  private speakViaBrowserUrduSpeech(
+    prompt: UrduVoicePrompt,
+    overrideRoman?: string,
+    pitchOffset = 0,
+    interrupt = false,
   ): void {
     if (this.muted || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     try {
       const synth = window.speechSynthesis;
-      if (synth.paused) synth.resume();
-      const utter = new SpeechSynthesisUtterance(text);
-      const voice = this.pickWebSpeechVoice();
-      if (voice) {
-        utter.voice = voice;
-        utter.lang = voice.lang;
+      const runSpeak = () => {
+        if (this.muted) return;
+        try {
+          if (synth.paused) synth.resume();
+          const { voice, supportsUrduScript } = this.selectUrduSpeechVoice(prompt.gender);
+          const spokenText = supportsUrduScript ? prompt.urdu : overrideRoman || prompt.roman;
+          const utter = new SpeechSynthesisUtterance(spokenText);
+
+          if (voice) {
+            utter.voice = voice;
+            utter.lang = voice.lang;
+          } else {
+            utter.lang = 'ur-PK';
+          }
+
+          utter.rate = prompt.rate ?? 1.04;
+          const basePitch = prompt.gender === 'female' ? 1.15 : 0.88;
+          utter.pitch = Math.max(0.75, Math.min(1.32, basePitch + pitchOffset));
+          utter.volume = 1.0;
+
+          this.duckMusic(Math.max(1.2, spokenText.length * 0.055));
+
+          this.activeUtterances.add(utter);
+          const cleanup = () => this.activeUtterances.delete(utter);
+          utter.onend = cleanup;
+          utter.onerror = cleanup;
+          synth.speak(utter);
+        } catch {
+          // ignore browser TTS restrictions
+        }
+      };
+
+      if (this.pendingSpeechTimer !== null) {
+        window.clearTimeout(this.pendingSpeechTimer);
+        this.pendingSpeechTimer = null;
       }
-      utter.rate = opts.rate;
-      // Keep pitch in a natural male vocal register
-      utter.pitch = Math.max(0.74, Math.min(0.98, opts.pitch));
-      utter.volume = 1.0;
-      this.activeUtterances.add(utter);
-      const cleanup = () => this.activeUtterances.delete(utter);
-      utter.onend = cleanup;
-      utter.onerror = cleanup;
-      synth.speak(utter);
+
+      if (synth.speaking || synth.pending) {
+        if (!interrupt) return;
+        synth.cancel();
+        this.pendingSpeechTimer = window.setTimeout(() => {
+          this.pendingSpeechTimer = null;
+          runSpeak();
+        }, 65);
+      } else {
+        runSpeak();
+      }
     } catch {
       // ignore
     }
   }
 
-  private playSynthesizedVocalCue(category: 'gunfire' | 'vehicle' | 'horn', pitch: number): void {
+  private playRadioSquelch(): void {
     this.withRunningContext((ctx, now) => {
-      const out = this.getOutputNode(ctx);
-      if (this.musicGain) {
-        this.musicGain.gain.cancelScheduledValues(now);
-        this.musicGain.gain.setTargetAtTime(0.28, now, 0.03);
-        this.musicGain.gain.setTargetAtTime(0.62, now + 0.45, 0.14);
+      const out = this.getSfxNode(ctx);
+      // Short VHF police radio squelch burst + confirmation chirp
+      const len = Math.floor(ctx.sampleRate * 0.065);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / len);
       }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 2400;
+      bp.Q.value = 2.0;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.14, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(out);
+      src.start(now);
+
+      const beep = ctx.createOscillator();
+      const bg = ctx.createGain();
+      beep.type = 'sine';
+      beep.frequency.setValueAtTime(1480, now + 0.045);
+      bg.gain.setValueAtTime(0.08, now + 0.045);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      beep.connect(bg);
+      bg.connect(out);
+      beep.start(now + 0.045);
+      beep.stop(now + 0.12);
+    });
+  }
+
+  private playGenderedVocalCue(
+    category: 'gunfire' | 'vehicle' | 'horn',
+    gender: VoiceGender,
+    pitchScale: number,
+  ): void {
+    this.withRunningContext((ctx, now) => {
+      const out = this.getSfxNode(ctx);
+      this.duckMusic(0.5);
+      const genderBase = gender === 'female' ? 1.38 : 0.92;
+      const formantScale = gender === 'female' ? 1.18 : 0.96;
+      const p = genderBase * pitchScale;
+
       const syllables =
         category === 'gunfire'
           ? [
-              { t: 0.0, dur: 0.15, f0Start: 250 * pitch, f0End: 365 * pitch, f1: 760, f2: 1450 },
-              { t: 0.17, dur: 0.22, f0Start: 345 * pitch, f0End: 240 * pitch, f1: 680, f2: 1220 },
+              { t: 0.0, dur: 0.15, f0Start: 230 * p, f0End: 340 * p, f1: 740 * formantScale, f2: 1420 * formantScale },
+              { t: 0.17, dur: 0.21, f0Start: 325 * p, f0End: 220 * p, f1: 660 * formantScale, f2: 1200 * formantScale },
             ]
           : category === 'vehicle'
             ? [
-                { t: 0.0, dur: 0.14, f0Start: 215 * pitch, f0End: 300 * pitch, f1: 580, f2: 1120 },
-                { t: 0.16, dur: 0.18, f0Start: 280 * pitch, f0End: 205 * pitch, f1: 720, f2: 1580 },
+                { t: 0.0, dur: 0.14, f0Start: 195 * p, f0End: 275 * p, f1: 580 * formantScale, f2: 1120 * formantScale },
+                { t: 0.16, dur: 0.18, f0Start: 260 * p, f0End: 188 * p, f1: 700 * formantScale, f2: 1520 * formantScale },
               ]
-            : [{ t: 0.0, dur: 0.16, f0Start: 195 * pitch, f0End: 245 * pitch, f1: 640, f2: 1250 }];
+            : [
+                { t: 0.0, dur: 0.16, f0Start: 185 * p, f0End: 235 * p, f1: 640 * formantScale, f2: 1240 * formantScale },
+              ];
 
       for (const syl of syllables) {
         const start = now + syl.t;
@@ -451,7 +593,7 @@ export class SindhAudioEngine {
 
         const env = ctx.createGain();
         env.gain.setValueAtTime(0.001, start);
-        env.gain.linearRampToValueAtTime(0.28, start + 0.025);
+        env.gain.linearRampToValueAtTime(0.24, start + 0.025);
         env.gain.exponentialRampToValueAtTime(0.001, start + syl.dur);
 
         osc.connect(f1);
@@ -465,90 +607,131 @@ export class SindhAudioEngine {
     });
   }
 
-  public speakAnnouncement(text: string, tone: 'radio' | 'dispatch' = 'radio'): void {
-    if (this.muted) return;
-    const nowMs = performance.now();
-    if (nowMs - this.lastVoiceMs < 950) return;
-    this.lastVoiceMs = nowMs;
-
-    const voice: TtsVoiceName = tone === 'radio' ? 'Puck' : 'Fenrir';
-    const style =
-      tone === 'radio'
-        ? 'Warm, energetic Pakistani male FM radio host speaking natural Urdu'
-        : 'Deep, urgent Pakistani male police dispatcher speaking Urdu';
-
-    const cached = this.voiceBufferCache.get(`${voice}|${text}`);
-    if (cached) {
-      this.playVoiceBuffer(cached, 1.0);
-      return;
-    }
-
-    if (this.ttsQuotaExhausted) {
-      this.fallbackWebSpeech(text, {
-        rate: tone === 'dispatch' ? 1.08 : 1.0,
-        pitch: tone === 'radio' ? 0.9 : 0.84,
-      });
-      return;
-    }
-
-    void this.fetchTtsBuffer(text, voice, style).then((buf) => {
-      if (buf && !this.muted) {
-        this.playVoiceBuffer(buf, 1.0);
-      } else if (!this.muted) {
-        this.fallbackWebSpeech(text, {
-          rate: tone === 'dispatch' ? 1.08 : 1.0,
-          pitch: tone === 'radio' ? 0.9 : 0.84,
-        });
-      }
-    });
-  }
-
-  // Real human male Urdu voice lines for startled pedestrians via cached canonical Gemini TTS clips + zero-error local fallback
-  public playPedVoiceLine(
-    category: 'gunfire' | 'vehicle' | 'horn',
-    text: string,
-    pitch = 1.0,
+  private speakUrduPrompt(
+    prompt: UrduVoicePrompt,
+    opts?: {
+      priority?: 'high' | 'normal';
+      radioFx?: boolean;
+      overrideRoman?: string;
+      playbackRate?: number;
+      pitchOffset?: number;
+      vocalCueCategory?: 'gunfire' | 'vehicle' | 'horn';
+    },
   ): void {
     if (this.muted) return;
     const nowMs = performance.now();
-    if (nowMs - this.lastVoiceMs < 1300) return;
+    const minGap = opts?.priority === 'high' ? 750 : 1250;
+    if (nowMs - this.lastVoiceMs < minGap) return;
     this.lastVoiceMs = nowMs;
 
-    const canonical = CANONICAL_CLIPS[category];
-    const malePitch = Math.max(0.84, Math.min(0.98, 0.9 + (pitch - 1) * 0.25));
-    const playbackRate = Math.max(0.92, Math.min(1.06, 0.98 + (pitch - 1) * 0.25));
-
-    // 1) Reuse cached canonical WAV clip (at most 1 server TTS call per category!)
-    const pool = this.categoryCache.get(category);
-    if (pool && pool.length > 0) {
-      this.playVoiceBuffer(pool[0], playbackRate);
-      return;
+    if (opts?.radioFx) {
+      this.playRadioSquelch();
     }
 
-    // 2) If daily free-tier TTS quota is exhausted, immediately use local male Web Speech + vocal cue
-    if (this.ttsQuotaExhausted) {
-      this.playSynthesizedVocalCue(category, malePitch);
-      this.fallbackWebSpeech(text, {
-        rate: category === 'gunfire' ? 1.15 : 1.06,
-        pitch: malePitch,
+    const cacheKey = `${prompt.id}|${prompt.ttsVoice}`;
+    const cached = this.voiceBufferCache.get(cacheKey);
+    if (cached) {
+      this.playVoiceBuffer(cached, {
+        playbackRate: opts?.playbackRate ?? 1.0,
+        radioFilter: opts?.radioFx,
       });
       return;
     }
 
-    // 3) Lazily generate & cache the single canonical clip for this category
-    void this.fetchTtsBuffer(canonical.text, canonical.voice, canonical.style).then((buf) => {
+    if (this.ttsQuotaExhausted) {
+      if (opts?.vocalCueCategory) {
+        this.playGenderedVocalCue(opts.vocalCueCategory, prompt.gender, 1 + (opts.pitchOffset ?? 0));
+      }
+      this.speakViaBrowserUrduSpeech(
+        prompt,
+        opts?.overrideRoman,
+        opts?.pitchOffset ?? 0,
+        opts?.priority === 'high',
+      );
+      return;
+    }
+
+    void this.fetchTtsBuffer(cacheKey, prompt.urdu, prompt.ttsVoice, prompt.style).then((buf) => {
       if (buf && !this.muted) {
-        this.categoryCache.set(category, [buf]);
-        this.playVoiceBuffer(buf, playbackRate);
-      } else if (!this.muted) {
-        this.playSynthesizedVocalCue(category, malePitch);
-        this.fallbackWebSpeech(text, {
-          rate: category === 'gunfire' ? 1.15 : 1.06,
-          pitch: malePitch,
+        this.playVoiceBuffer(buf, {
+          playbackRate: opts?.playbackRate ?? 1.0,
+          radioFilter: opts?.radioFx,
         });
+      } else if (!this.muted) {
+        if (opts?.vocalCueCategory) {
+          this.playGenderedVocalCue(opts.vocalCueCategory, prompt.gender, 1 + (opts.pitchOffset ?? 0));
+        }
+        this.speakViaBrowserUrduSpeech(
+          prompt,
+          opts?.overrideRoman,
+          opts?.pitchOffset ?? 0,
+          opts?.priority === 'high',
+        );
       }
     });
   }
+
+  // ---- High-Level Game Voice Triggers (Police Sirens, Mission Briefings, Pedestrians) ----
+
+  public playPoliceCallout(kind: 'pursuit' | 'high_heat' | 'busted' | 'cleared'): void {
+    if (this.muted) return;
+    const nowMs = performance.now();
+    if (kind !== 'busted' && nowMs - this.lastPoliceVoiceMs < 7500) return;
+    this.lastPoliceVoiceMs = nowMs;
+
+    const prompt = POLICE_VOICE_PROMPTS[kind];
+    this.speakUrduPrompt(prompt, {
+      priority: 'high',
+      radioFx: true,
+    });
+  }
+
+  public playMissionBriefing(kind: 'snatcher_chase' | 'bus_route' | 'checkpoint' | 'escape'): void {
+    const prompt = MISSION_VOICE_PROMPTS[kind];
+    this.speakUrduPrompt(prompt, {
+      priority: 'high',
+      radioFx: kind === 'snatcher_chase' || kind === 'escape',
+    });
+  }
+
+  public playMissionFailed(): void {
+    this.withRunningContext((ctx, now) => {
+      const out = this.getSfxNode(ctx);
+      [330, 277.18, 220].forEach((f, i) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, now + i * 0.14);
+        g.gain.setValueAtTime(0.13, now + i * 0.14);
+        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.32);
+        osc.connect(g);
+        g.connect(out);
+        osc.start(now + i * 0.14);
+        osc.stop(now + i * 0.14 + 0.35);
+      });
+    });
+    this.speakUrduPrompt(MISSION_VOICE_PROMPTS.failed, { priority: 'high' });
+  }
+
+  public playPedVoiceLine(
+    category: 'gunfire' | 'vehicle' | 'horn',
+    romanText: string,
+    gender: VoiceGender = 'male',
+    pitch = 1.0,
+  ): void {
+    const prompt = PED_CANONICAL_TTS[category][gender];
+    const pitchOffset = (pitch - 1.0) * 0.25;
+    const playbackRate = Math.max(0.92, Math.min(1.08, 1.0 + pitchOffset * 0.5));
+    this.speakUrduPrompt(prompt, {
+      priority: category === 'gunfire' ? 'high' : 'normal',
+      overrideRoman: romanText,
+      playbackRate,
+      pitchOffset,
+      vocalCueCategory: category,
+    });
+  }
+
+  // ---- Continuous Engine & Authentic Dual-Tone Sindh Police Siren ----
 
   public updateContinuous(
     inVehicle: boolean,
@@ -558,7 +741,7 @@ export class SindhAudioEngine {
     timeSec: number,
   ): void {
     if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
-    const out = this.getOutputNode(this.ctx);
+    const out = this.getSfxNode(this.ctx);
 
     if (inVehicle) {
       if (!this.engineOsc || !this.engineGain) {
@@ -596,27 +779,48 @@ export class SindhAudioEngine {
       this.engineGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.08);
     }
 
+    // Dual-oscillator Sindh Police Mobile Wail + Hi-Lo Yelp Siren
     if (policePursuit) {
-      if (!this.sirenOsc || !this.sirenGain) {
-        this.sirenOsc = this.ctx.createOscillator();
+      if (!this.sirenOscA || !this.sirenOscB || !this.sirenGain) {
+        this.sirenOscA = this.ctx.createOscillator();
+        this.sirenOscB = this.ctx.createOscillator();
         this.sirenGain = this.ctx.createGain();
-        this.sirenOsc.type = 'sine';
-        this.sirenGain.gain.value = 0.042;
-        this.sirenOsc.connect(this.sirenGain);
+        const sirenFilter = this.ctx.createBiquadFilter();
+        sirenFilter.type = 'bandpass';
+        sirenFilter.frequency.value = 1150;
+        sirenFilter.Q.value = 1.1;
+
+        this.sirenOscA.type = 'sawtooth';
+        this.sirenOscB.type = 'sine';
+        this.sirenGain.gain.value = 0.045;
+
+        this.sirenOscA.connect(sirenFilter);
+        this.sirenOscB.connect(sirenFilter);
+        sirenFilter.connect(this.sirenGain);
         this.sirenGain.connect(out);
-        this.sirenOsc.start();
+        this.sirenOscA.start();
+        this.sirenOscB.start();
       }
-      const wail = 640 + Math.sin(timeSec * 5.2) * 210;
-      this.sirenOsc.frequency.setTargetAtTime(wail, this.ctx.currentTime, 0.04);
-      this.sirenGain.gain.setTargetAtTime(0.045, this.ctx.currentTime, 0.1);
+      // Alternate between sweeping wail and urgent two-tone yelp every 6 seconds
+      const yelpPhase = Math.floor(timeSec / 6) % 2 === 1;
+      const primaryFreq = yelpPhase
+        ? Math.sin(timeSec * 11.5) > 0
+          ? 920
+          : 640
+        : 720 + Math.sin(timeSec * 4.4) * 240;
+      this.sirenOscA.frequency.setTargetAtTime(primaryFreq, this.ctx.currentTime, 0.03);
+      this.sirenOscB.frequency.setTargetAtTime(primaryFreq * 1.5, this.ctx.currentTime, 0.03);
+      this.sirenGain.gain.setTargetAtTime(0.048, this.ctx.currentTime, 0.08);
     } else if (this.sirenGain) {
       this.sirenGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.1);
     }
   }
 
+  // ---- Sound Effects (Weapons, Desi Truck Horn, Whistle, Snatcher Alert, Crash, Explosion, Pickups) ----
+
   public playGunshot(weapon: WeaponId): void {
     this.withRunningContext((ctx, now) => {
-      const out = this.getOutputNode(ctx);
+      const out = this.getSfxNode(ctx);
       const duration = weapon === 'shotgun' ? 0.28 : weapon === 'smg' ? 0.11 : 0.15;
       const bufferSize = Math.floor(ctx.sampleRate * duration);
       const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
@@ -660,7 +864,7 @@ export class SindhAudioEngine {
 
   public playHorn(vehicleKind: VehicleKind | null, volumeScale = 1): void {
     this.withRunningContext((ctx, now) => {
-      const out = this.getOutputNode(ctx);
+      const out = this.getSfxNode(ctx);
       const vol = Math.max(0.18, Math.min(1, volumeScale));
 
       const playAirHornNote = (
@@ -760,7 +964,7 @@ export class SindhAudioEngine {
 
   public playConductorWhistle(): void {
     this.withRunningContext((ctx, now) => {
-      const out = this.getOutputNode(ctx);
+      const out = this.getSfxNode(ctx);
       for (const offset of [0, 0.18]) {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -779,7 +983,7 @@ export class SindhAudioEngine {
 
   public playSnatcherAlert(): void {
     this.withRunningContext((ctx, now) => {
-      const out = this.getOutputNode(ctx);
+      const out = this.getSfxNode(ctx);
       const freqs = [880, 660, 880, 660];
       freqs.forEach((f, idx) => {
         const osc = ctx.createOscillator();
@@ -798,7 +1002,7 @@ export class SindhAudioEngine {
 
   public playCrash(intensity = 0.5): void {
     this.withRunningContext((ctx, now) => {
-      const out = this.getOutputNode(ctx);
+      const out = this.getSfxNode(ctx);
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sawtooth';
@@ -815,7 +1019,7 @@ export class SindhAudioEngine {
 
   public playExplosion(): void {
     this.withRunningContext((ctx, now) => {
-      const out = this.getOutputNode(ctx);
+      const out = this.getSfxNode(ctx);
       const bufferSize = Math.floor(ctx.sampleRate * 0.65);
       const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
       const data = buffer.getChannelData(0);
@@ -839,7 +1043,7 @@ export class SindhAudioEngine {
 
   public playPickup(): void {
     this.withRunningContext((ctx, now) => {
-      const out = this.getOutputNode(ctx);
+      const out = this.getSfxNode(ctx);
       [523.25, 659.25, 783.99].forEach((f, i) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -855,9 +1059,9 @@ export class SindhAudioEngine {
     });
   }
 
-  public playMissionPassed(): void {
+  public playMissionPassed(withVoice = false): void {
     this.withRunningContext((ctx, now) => {
-      const out = this.getOutputNode(ctx);
+      const out = this.getSfxNode(ctx);
       [392, 494, 587, 784].forEach((f, i) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -871,7 +1075,12 @@ export class SindhAudioEngine {
         osc.stop(now + i * 0.11 + 0.38);
       });
     });
+    if (withVoice) {
+      this.speakUrduPrompt(MISSION_VOICE_PROMPTS.passed, { priority: 'high' });
+    }
   }
+
+  // ---- Radio Loop Synthesizer ----
 
   private playNoisePerc(
     ctx: AudioContext,
@@ -906,9 +1115,7 @@ export class SindhAudioEngine {
     const stepMs = this.station === 'sindh_beats' ? 155 : 175;
     this.radioTimer = window.setInterval(() => {
       if (this.muted || this.station === 'off' || !this.musicActive) return;
-      if (!this.ctx) {
-        this.ensureContext();
-      }
+      if (!this.ctx) this.ensureContext();
       if (!this.ctx || this.ctx.state !== 'running') return;
 
       const ctx = this.ctx;
@@ -1081,16 +1288,25 @@ export class SindhAudioEngine {
       this.engineOsc = null;
       this.engineGain = null;
     }
-    if (this.sirenOsc) {
+    if (this.sirenOscA) {
       try {
-        this.sirenOsc.stop();
+        this.sirenOscA.stop();
       } catch {
         // ignore
       }
-      this.sirenOsc.disconnect();
-      this.sirenOsc = null;
-      this.sirenGain = null;
+      this.sirenOscA.disconnect();
+      this.sirenOscA = null;
     }
+    if (this.sirenOscB) {
+      try {
+        this.sirenOscB.stop();
+      } catch {
+        // ignore
+      }
+      this.sirenOscB.disconnect();
+      this.sirenOscB = null;
+    }
+    this.sirenGain = null;
   }
 
   public dispose(): void {
@@ -1113,12 +1329,12 @@ export class SindhAudioEngine {
     this.stopRadioTimer();
     this.stopContinuous();
     this.voiceBufferCache.clear();
-    this.categoryCache.clear();
     if (this.ctx) {
       void this.ctx.close();
       this.ctx = null;
       this.masterGain = null;
       this.musicGain = null;
+      this.sfxGain = null;
       this.voiceGain = null;
     }
   }

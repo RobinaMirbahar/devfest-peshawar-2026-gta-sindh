@@ -334,6 +334,53 @@ export function TitleOverlay({
             </div>
           )}
 
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 rounded-xl border border-white/10 bg-[#101625]/90 px-3 py-2 text-[11px] text-slate-300">
+            <span>
+              <kbd className="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-white">
+                WASD
+              </kbd>{' '}
+              Move
+            </span>
+            <span>
+              <kbd className="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
+                1-3
+              </kbd>{' '}
+              /{' '}
+              <kbd className="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
+                Q
+              </kbd>{' '}
+              Switch Gun
+            </span>
+            <span>
+              <kbd className="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-rose-300">
+                Click
+              </kbd>{' '}
+              /{' '}
+              <kbd className="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-rose-300">
+                J
+              </kbd>{' '}
+              Fire
+            </span>
+            <span>
+              <kbd className="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
+                F
+              </kbd>{' '}
+              Drive
+            </span>
+            <span>
+              <kbd className="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-white">
+                G
+              </kbd>{' '}
+              Horn
+            </span>
+            <span>
+              <kbd className="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-white">
+                M
+              </kbd>{' '}
+              Mission
+            </span>
+          </div>
+
           <div className="mt-4 flex flex-col-reverse items-stretch justify-between gap-3 border-t border-white/10 pt-4 sm:flex-row sm:items-center">
             {!userEmail ? (
               <>

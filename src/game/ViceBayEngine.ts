@@ -16,6 +16,7 @@ import type {
 } from '../types/game';
 import { KARACHI_ZONES, VEHICLE_LABELS } from '../types/game';
 import { SindhAudioEngine } from './audio';
+import { PED_URDU_LINES, type VoiceGender } from './urduVoicePrompts';
 import {
   buildSindhCity,
   getDistrictName,
@@ -67,29 +68,6 @@ interface VehicleEntity {
   smokeTimer: number;
 }
 
-const PED_GUNFIRE_LINES = [
-  'Firing ho rahi hai! Bhaago!',
-  'Shots fired! Get down!',
-  'Ya Allah, firing! Run!',
-  'Bachao! Goli chal gayi!',
-  'Take cover! Firing on the road!',
-];
-
-const PED_VEHICLE_LINES = [
-  'Arre dekh ke chalao yaar!',
-  'Watch out! You almost hit me!',
-  'Ustaad, brake lagao!',
-  'Whoa! Stay on the road!',
-  'Aaram se bhai, footpath hai!',
-];
-
-const PED_HORN_LINES = [
-  'Haan bhai, ja raha hoon!',
-  'Ustaad, side pe hoon!',
-  'Okay okay, moving aside!',
-  'Kya horn bajaya hai yaar!',
-];
-
 interface PedEntity {
   id: string;
   bundle: CharacterMeshBundle;
@@ -99,6 +77,7 @@ interface PedEntity {
   speed: number;
   health: number;
   isRival: boolean;
+  gender: VoiceGender;
   fleeTimer: number;
   walkPhase: number;
   shootCooldown: number;
@@ -809,6 +788,9 @@ export class ViceBayEngine {
     bundle.group.position.set(x, 0.18, z);
     bundle.group.rotation.y = initRotY;
     this.scene.add(bundle.group);
+    const gender: VoiceGender =
+      isRival || hasSindhiTopi ? 'male' : Math.random() < 0.45 ? 'female' : 'male';
+
     const ped: PedEntity = {
       id: `ped_${Math.random().toString(36).slice(2, 8)}`,
       bundle,
@@ -818,6 +800,7 @@ export class ViceBayEngine {
       speed: isRival ? 4.4 : 2.0 + Math.random() * 1.0,
       health: isRival ? 65 : 35,
       isRival,
+      gender,
       fleeTimer: 0,
       walkPhase: Math.random() * Math.PI * 2,
       shootCooldown: 1.2,
@@ -830,7 +813,7 @@ export class ViceBayEngine {
       stateTimer: 4 + Math.random() * 8,
       cornerCooldown: 0,
       voiceCooldown: 0,
-      voicePitch: 0.85 + Math.random() * 0.4,
+      voicePitch: 0.94 + Math.random() * 0.14,
       fleeFromX: x,
       fleeFromZ: z,
       speechSprite: null,
@@ -891,10 +874,7 @@ export class ViceBayEngine {
       'emerald',
     );
     if (this.audio.getRadioStation() !== 'off') {
-      this.audio.speakAnnouncement(
-        `Assalam-o-Alaikum! ${zone.shortName} mein khush amdeed, FM 101 Sindh Beats live hai!`,
-        'radio',
-      );
+      this.audio.playRadioIntro(this.audio.getRadioStation());
     }
     this.emitHUD();
   }
@@ -1055,6 +1035,7 @@ export class ViceBayEngine {
       }
     }
 
+    this.audio.playMissionBriefing(def.kind);
     this.showBanner(
       `MISSION: ${def.title.toUpperCase()}`,
       `${def.objectiveHint} · Rs. ${def.reward.toLocaleString()}`,
@@ -1286,6 +1267,8 @@ export class ViceBayEngine {
       this.weapon = 'shotgun';
       setCharacterWeapon(this.playerBundle, this.weapon);
       this.emitHUD();
+    } else if (code === 'KeyQ') {
+      if (!e.repeat) this.cycleWeapon();
     } else if (code === 'KeyJ') {
       this.fireWeapon();
     } else if (code === 'KeyC') {
@@ -2345,11 +2328,16 @@ export class ViceBayEngine {
   }
 
   private addWantedStars(delta: number): void {
+    const prevStars = this.wantedStars;
     this.wantedStars = Math.min(5, this.wantedStars + delta);
     this.wantedCooldown = 24;
     if (this.wantedStars > this.highestWanted) {
       this.highestWanted = this.wantedStars;
       this.statsDirty = true;
+    }
+
+    if (this.wantedStars > prevStars) {
+      this.audio.playPoliceCallout(this.wantedStars >= 3 ? 'high_heat' : 'pursuit');
     }
 
     const desiredPolice = Math.min(5, Math.max(2, this.wantedStars + 1));
@@ -2383,11 +2371,13 @@ export class ViceBayEngine {
         this.wantedStars = Math.max(0, this.wantedStars - 1);
         this.wantedCooldown = 16;
         if (this.wantedStars === 0) {
+          this.audio.playPoliceCallout('cleared');
           this.showBanner('HEAT CLEARED', 'You lost the Sindh Police patrol', 'emerald');
         }
       }
     } else {
       this.wantedCooldown = Math.min(26, this.wantedCooldown + dt * 0.5);
+      this.audio.playPoliceCallout(this.wantedStars >= 3 ? 'high_heat' : 'pursuit');
     }
 
     const playerSpeed = this.playerVehicle ? Math.abs(this.playerVehicle.speed) : 0;
@@ -2396,6 +2386,7 @@ export class ViceBayEngine {
       this.damagePlayer(6 * dt, 'Sindh Police');
       if (this.bustTimer > 4.2 && this.phase === 'PLAYING') {
         this.phase = 'BUSTED';
+        this.audio.playPoliceCallout('busted');
         this.showBanner('BUSTED', 'Apprehended by Sindh Police Mobile', 'crimson');
         this.emitHUD();
       }
@@ -2462,6 +2453,7 @@ export class ViceBayEngine {
     if (this.activeMission.timeLeft <= 0) {
       this.activeMission = null;
       this.missionBeaconPos.set(14, 0, -14);
+      this.audio.playMissionFailed();
       this.showBanner('MISSION FAILED', 'Time ran out — press M to retry', 'crimson');
       return;
     }
@@ -2499,7 +2491,7 @@ export class ViceBayEngine {
     this.statsDirty = true;
     this.activeMission = null;
     this.missionBeaconPos.set(14, 0, -14);
-    this.audio.playMissionPassed();
+    this.audio.playMissionPassed(true);
     this.showBanner('MISSION PASSED!', `${title} · +Rs. ${reward.toLocaleString()}`, 'gold');
     this.emitHUD();
   }
@@ -2911,22 +2903,20 @@ export class ViceBayEngine {
 
     if (ped.voiceCooldown <= 0) {
       ped.voiceCooldown = category === 'gunfire' ? 4.5 : 3.2;
-      const pool =
-        category === 'gunfire'
-          ? PED_GUNFIRE_LINES
-          : category === 'vehicle'
-            ? PED_VEHICLE_LINES
-            : PED_HORN_LINES;
-      const line = pool[Math.floor(Math.random() * pool.length)];
+      const pool = PED_URDU_LINES[category][ped.gender];
+      const chosen = pool[Math.floor(Math.random() * pool.length)];
 
       this.clearPedSpeech(ped);
-      const sprite = createSpeechBubbleSprite(line, category === 'gunfire' ? 'danger' : 'warn');
+      const sprite = createSpeechBubbleSprite(
+        chosen.roman,
+        category === 'gunfire' ? 'danger' : 'warn',
+      );
       ped.bundle.group.add(sprite);
       ped.speechSprite = sprite;
       ped.speechTimer = 2.6;
 
       if (speakAloud && this.phase === 'PLAYING') {
-        this.audio.playPedVoiceLine(category, line, ped.voicePitch);
+        this.audio.playPedVoiceLine(category, chosen.roman, ped.gender, ped.voicePitch);
       }
     }
   }

@@ -331,12 +331,42 @@ export function GameHUD({
                 </span>
               </div>
             ) : (
-              <div className="flex items-center justify-end gap-1.5 sm:gap-2">
-                <span className="font-semibold text-white">{WEAPON_LABELS[hud.weapon]}</span>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono-num text-amber-300">
-                  {hud.weapon === 'pistol' ? 'INF' : hud.ammo}
-                </span>
+              <div className="flex flex-col items-end gap-0.5">
+                <button
+                  type="button"
+                  onClick={onCycleWeapon}
+                  title="Switch weapon (Keys 1, 2, 3 or Q)"
+                  className="pointer-events-auto flex items-center justify-end gap-1.5 text-right transition-colors hover:text-amber-200 sm:gap-2"
+                >
+                  <span className="font-semibold text-white">{WEAPON_LABELS[hud.weapon]}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono-num text-amber-300">
+                    {hud.weapon === 'pistol' ? 'INF' : hud.ammo}
+                  </span>
+                </button>
+                <div className="hidden items-center justify-end gap-1.5 text-[10px] text-slate-400 sm:flex">
+                  <span>
+                    Gun:{' '}
+                    <kbd className="rounded border border-white/15 bg-white/10 px-1 py-px font-mono text-[9px] text-slate-200">
+                      1-3
+                    </kbd>
+                    {' / '}
+                    <kbd className="rounded border border-white/15 bg-white/10 px-1 py-px font-mono text-[9px] text-slate-200">
+                      Q
+                    </kbd>
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    Fire:{' '}
+                    <kbd className="rounded border border-white/15 bg-white/10 px-1 py-px font-mono text-[9px] text-slate-200">
+                      Click
+                    </kbd>
+                    {' / '}
+                    <kbd className="rounded border border-white/15 bg-white/10 px-1 py-px font-mono text-[9px] text-slate-200">
+                      J
+                    </kbd>
+                  </span>
+                </div>
               </div>
             )}
           </div>
